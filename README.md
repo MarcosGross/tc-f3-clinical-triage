@@ -70,6 +70,58 @@ O erro mais caro são os 76 textos urgentes (12,5%) classificados como `normal`.
 
 Os valores completos estão em [reports/baseline_metrics.json](reports/baseline_metrics.json).
 
+## Arquitetura de deploy
+
+**Decisão:** inferência em tempo real, com a API em contêiner no Google Cloud Run. É uma decisão teórica: o projeto roda localmente e não foi publicado na nuvem.
+
+### Tempo real ou batch
+
+| Critério | Tempo real | Batch |
+|---|---|---|
+| Espera de um caso urgente | Classificado assim que o laudo é emitido | Aguarda o próximo lote |
+| Padrão de uso | Um laudo por vez, ao longo do dia | Muitos laudos de uma vez |
+| Custo | Exige um serviço sempre disponível | Paga só durante o processamento |
+
+Escolhemos tempo real porque a triagem existe para antecipar os casos urgentes, e esperar um lote anula esse benefício. A latência não é obstáculo: o p95 local foi de 8,10 ms. O batch continua útil para reclassificar laudos antigos depois de um retreino.
+
+### Por que Cloud Run
+
+| Opção | A favor | Contra |
+|---|---|---|
+| **Google Cloud Run** (escolhida) | Executa o mesmo contêiner, escala conforme a demanda e não exige administrar servidores | Sem instância mínima, a primeira chamada após um período ocioso é mais lenta |
+| Azure Container Apps | Proposta parecida, e boa opção se o hospital já usa Microsoft | Mais configuração inicial para uma única API |
+| AWS ECS Fargate | Mais controle sobre rede e execução | Mais componentes para montar: cluster, serviço, rede e balanceador |
+
+O modelo é leve, usa só CPU e a API não guarda estado. Kubernetes ou máquinas dedicadas trariam operação extra sem ganho para esse caso.
+
+### Desenho proposto
+
+```mermaid
+flowchart LR
+    H[Sistema do hospital] -->|HTTPS autenticado| R[Cloud Run: API]
+    G[GitHub Actions] -->|imagem| A[Artifact Registry]
+    A --> R
+    T[Airflow: retreino] -->|modelo| B[Cloud Storage]
+    B -->|volume somente leitura| R
+    R -->|métricas| M[Managed Service for Prometheus]
+    M --> D[Grafana]
+```
+
+- **Modelo:** fica em um bucket, [montado como volume](https://docs.cloud.google.com/run/docs/configuring/services/cloud-storage-volume-mounts) somente leitura, como o `models/` local. A API carrega o modelo na subida, então publicar um modelo novo exige criar uma nova revisão do serviço, sem refazer a imagem.
+- **Disponibilidade:** pelo menos [uma instância mínima](https://docs.cloud.google.com/run/docs/configuring/min-instances) ativa, para um laudo urgente não esperar a API iniciar. Isso tem custo fixo, que não estimamos.
+- **Reversão:** se uma versão piorar, o tráfego [volta para a revisão anterior](https://docs.cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration). Para isso funcionar também com o modelo, cada versão dele precisa de um caminho próprio no bucket.
+- **Monitoramento:** o [coletor do Prometheus](https://docs.cloud.google.com/run/docs/monitoring-managed-prometheus-sidecar) roda ao lado da API e lê as mesmas métricas usadas localmente.
+
+### Dados sensíveis
+
+Laudos são dados de saúde, sensíveis pela LGPD. Em produção, o serviço exigiria:
+
+- região `southamerica-east1` (São Paulo), para processar os dados no Brasil;
+- acesso autenticado, já que a API local não tem autenticação;
+- nenhum texto de laudo nos logs ou nas métricas.
+
+Isso não substitui a avaliação jurídica e de segurança do hospital.
+
 ## Como rodar
 
 Requer Python 3.12 e, na primeira execução, internet para baixar o dataset (cerca de 9,6 MB).
