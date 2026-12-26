@@ -1,0 +1,2 @@
+# LF em todas as plataformas: scripts .sh com CRLF quebram em contêineres Linux.
+* text=auto eol=lf
