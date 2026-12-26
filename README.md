@@ -4,7 +4,7 @@ Tech Challenge da Fase 3 da Pós Tech em Machine Learning Engineering (FIAP), gr
 
 O projeto classifica textos médicos em três níveis de urgência (`normal`, `atencao` e `urgente`) com um modelo de texto leve. O foco é o ciclo de vida do modelo em produção, não a sofisticação do classificador.
 
-**Estado atual:** dados, modelo baseline e API prontos. Contêineres, CI, orquestração, monitoramento e otimização com ONNX entram nas próximas etapas.
+**Estado atual:** dados, modelo baseline e API em Docker prontos. CI, orquestração, monitoramento e otimização com ONNX entram nas próximas etapas.
 
 ## Premissa do projeto
 
@@ -123,6 +123,44 @@ Exemplo de resposta do `/predict`:
 
 Texto vazio ou com mais de 20.000 caracteres recebe 422. O modelo é carregado uma vez, na subida: se ele não existir, a API não inicia.
 
+### Com Docker
+
+O modelo não faz parte da imagem: ele entra por volume, para que um retreino não exija novo build. Por isso, treine antes com `python -m triage.train`.
+
+```bash
+docker build -t clinical-triage-api .
+```
+
+Windows (PowerShell):
+
+```powershell
+docker run --rm -p 8000:8000 -v "${PWD}/models:/app/models:ro" clinical-triage-api
+```
+
+Linux ou macOS:
+
+```bash
+docker run --rm -p 8000:8000 -v "$PWD/models:/app/models:ro" clinical-triage-api
+```
+
+A API responde em `http://127.0.0.1:8000`. O contêiner roda com usuário sem privilégios.
+
+## Latência de base
+
+Tempo de resposta do `POST /predict` com a API em Docker e o modelo sklearn, medido no cliente:
+
+| p50 | p95 | p99 | Média |
+|---|---|---|---|
+| 4,14 ms | 8,10 ms | 11,06 ms | 4,64 ms |
+
+São 1.000 requisições em sequência, uma por vez, com textos do conjunto de teste e após 50 de aquecimento. O valor inclui a rede entre a máquina e o contêiner (Docker Desktop no Windows 11), e não só a inferência. Os números variam conforme a máquina.
+
+Para repetir, com o contêiner no ar:
+
+```bash
+python benchmarks/latency_http.py --label docker-sklearn
+```
+
 ## Estrutura
 
 ```text
@@ -133,7 +171,8 @@ src/triage/
 ├── predictor.py # interface única de predição
 ├── api/         # aplicação FastAPI
 └── train.py     # comparação, avaliação e gravação do modelo
+benchmarks/     # medição de latência
 tests/          # testes automatizados, sem acesso à rede
-reports/        # métricas versionadas
+reports/        # métricas e latências versionadas
 data/, models/  # gerados localmente, fora do git
 ```

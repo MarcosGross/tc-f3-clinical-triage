@@ -1,0 +1,10 @@
+{
+  "label": "docker-sklearn",
+  "requests": 1000,
+  "warmup": 50,
+  "mean_ms": 4.637,
+  "p50_ms": 4.142,
+  "p95_ms": 8.104,
+  "p99_ms": 11.056,
+  "client_platform": "Windows-11-10.0.26300-SP0"
+}
