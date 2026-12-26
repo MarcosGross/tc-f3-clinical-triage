@@ -9,6 +9,7 @@ PROJECT_ROOT = Path(os.getenv("TRIAGE_HOME", str(Path(__file__).resolve().parent
 RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
 MODELS_DIR = PROJECT_ROOT / "models"
 REPORTS_DIR = PROJECT_ROOT / "reports"
+MODEL_FILENAME = "baseline.joblib"
 
 SEED = 42
 TEST_SIZE = 0.2

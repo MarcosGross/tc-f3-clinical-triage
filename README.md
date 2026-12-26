@@ -95,11 +95,12 @@ Com o ambiente ativo:
 
 ```text
 src/triage/
-├── config.py   # seed, caminhos, versão do dataset e mapeamento de urgência
-├── data.py     # download, rotulagem, remoção de repetições e split
-├── text.py     # normalização de texto, comum a treino e inferência
-└── train.py    # comparação, avaliação e gravação do modelo
-tests/          # testes do mapeamento, dos dados e do treino
+├── config.py    # seed, caminhos, versão do dataset e mapeamento de urgência
+├── data.py      # download, rotulagem, remoção de repetições e split
+├── text.py      # normalização de texto, comum a treino e inferência
+├── predictor.py # interface única de predição
+└── train.py     # comparação, avaliação e gravação do modelo
+tests/          # testes automatizados, sem acesso à rede
 reports/        # métricas versionadas
 data/, models/  # gerados localmente, fora do git
 ```

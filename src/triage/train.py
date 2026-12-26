@@ -14,12 +14,18 @@ from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, make_sco
 from sklearn.model_selection import StratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 
-from triage.config import DATASET_REVISION, MODELS_DIR, REPORTS_DIR, SEED, URGENCY_LEVELS
+from triage.config import (
+    DATASET_REVISION,
+    MODEL_FILENAME,
+    MODELS_DIR,
+    REPORTS_DIR,
+    SEED,
+    URGENCY_LEVELS,
+)
 from triage.data import load_splits
 from triage.text import normalize_text
 
 CV_FOLDS = 5
-MODEL_FILENAME = "baseline.joblib"
 METRICS_FILENAME = "baseline_metrics.json"
 
 SCORING = {
