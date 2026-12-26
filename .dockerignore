@@ -1,5 +1,3 @@
-# /models NÃO está aqui: a imagem da API pode precisar copiar o artefato.
-
 # ---------- Git e CI ----------
 .git
 .gitignore
@@ -22,7 +20,9 @@ htmlcov
 .env
 .env.*
 
-# ---------- Fora do runtime da API ----------
+# ---------- Fora da imagem da API ----------
+# O modelo entra por volume, para o retreino não exigir novo build.
+models
 data
 tests
 reports
