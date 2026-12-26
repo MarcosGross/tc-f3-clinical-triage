@@ -1,0 +1,43 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# ---------- Ambientes virtuais ----------
+.venv/
+venv/
+
+# ---------- Configuração local (o .env.example fica versionado) ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Qualidade e testes ----------
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------- Dados e modelos: reproduzíveis via código ----------
+# A barra inicial restringe a regra à raiz do repositório.
+/data/
+/models/
+
+# ---------- Notebooks ----------
+.ipynb_checkpoints/
+
+# ---------- Docker ----------
+docker-compose.override.yml
+
+# ---------- Airflow ----------
+/logs/
+airflow.db
+airflow.cfg
+
+# ---------- Editores e SO ----------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tc-f3-clinical-triage"
+version = "0.1.0"
+description = "Triagem de urgência de laudos médicos — Tech Challenge FIAP Pós Tech MLE, Fase 3"
+authors = [{ name = "Os Outliers" }]
+requires-python = ">=3.12,<3.13"
+# Produção: só o necessário para carregar o modelo e prever.
+dependencies = [
+    "joblib>=1.4,<2",
+    # Versão exata: o sklearn não garante carregar um .joblib salvo por outra versão.
+    "scikit-learn==1.10.0",
+]
+
+[project.optional-dependencies]
+# Treino: leitura do dataset em parquet.
+train = [
+    "pandas>=3.0,<4",
+    "pyarrow>=20",
+]
+# Desenvolvimento: inclui o treino, porque os testes cobrem os dados.
+dev = [
+    "tc-f3-clinical-triage[train]",
+    "pytest>=9,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: erros básicos; I: imports; UP: sintaxe moderna; B: bugs comuns; D: docstrings.
+select = ["E", "F", "I", "UP", "B", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

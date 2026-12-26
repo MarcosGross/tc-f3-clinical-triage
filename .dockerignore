@@ -1,0 +1,44 @@
+# /models NÃO está aqui: a imagem da API pode precisar copiar o artefato.
+
+# ---------- Git e CI ----------
+.git
+.gitignore
+.github
+
+# ---------- Python ----------
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+build
+dist
+.venv
+venv
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# ---------- Segredos e configuração local ----------
+.env
+.env.*
+
+# ---------- Fora do runtime da API ----------
+data
+tests
+reports
+benchmarks
+dags
+logs
+monitoring
+**/*.ipynb
+
+# ---------- Docker ----------
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# ---------- Editores e SO ----------
+.vscode
+.idea
+.DS_Store
+Thumbs.db
