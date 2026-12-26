@@ -4,7 +4,7 @@ Tech Challenge da Fase 3 da Pós Tech em Machine Learning Engineering (FIAP), gr
 
 O projeto classifica textos médicos em três níveis de urgência (`normal`, `atencao` e `urgente`) com um modelo de texto leve. O foco é o ciclo de vida do modelo em produção, não a sofisticação do classificador.
 
-**Estado atual:** dados e modelo baseline prontos. API, contêineres, CI, orquestração, monitoramento e otimização com ONNX entram nas próximas etapas.
+**Estado atual:** dados, modelo baseline e API prontos. Contêineres, CI, orquestração, monitoramento e otimização com ONNX entram nas próximas etapas.
 
 ## Premissa do projeto
 
@@ -44,7 +44,7 @@ Comparamos dois classificadores sobre o mesmo TF-IDF, com validação cruzada de
 | Random Forest | 0,786 ± 0,012 | 0,787 ± 0,012 | **0,885 ± 0,012** |
 | **Regressão logística** (escolhida) | **0,820 ± 0,014** | **0,822 ± 0,014** | 0,848 ± 0,022 |
 
-O enunciado sugere Random Forest. Escolhemos a regressão logística pelo F1 macro, critério definido antes da comparação. Em troca, ela tem recall de `urgente` menor.
+O enunciado sugere Random Forest ou um modelo leve similar. Escolhemos a regressão logística pelo F1 macro, critério definido antes da comparação. Em troca, ela tem recall de `urgente` menor.
 
 O conjunto de teste foi usado só depois da escolha. Nele, a regressão logística teve accuracy de **0,818** e F1 macro de **0,818**:
 
@@ -88,8 +88,28 @@ Com o ambiente ativo:
 |---|---|
 | `python -m triage.data` | Baixa os dados e mostra a distribuição de cada conjunto |
 | `python -m triage.train` | Compara os modelos, salva o escolhido em `models/` e as métricas em `reports/` |
+| `python -m uvicorn triage.api.app:app` | Sobe a API em `http://127.0.0.1:8000` (exige o modelo treinado) |
 | `python -m pytest` | Roda os testes, sem acessar a rede |
 | `python -m ruff check .` | Verifica o estilo do código |
+
+## API
+
+| Rota | Função |
+|---|---|
+| `POST /predict` | Recebe `{"text": "..."}` e devolve a urgência e a probabilidade de cada nível |
+| `GET /health` | Responde 200 quando a API está no ar com o modelo carregado |
+| `GET /docs` | Documentação interativa, onde dá para testar as rotas |
+
+Exemplo de resposta do `/predict`:
+
+```json
+{
+  "urgency": "urgente",
+  "probabilities": {"normal": 0.004, "atencao": 0.001, "urgente": 0.995}
+}
+```
+
+Texto vazio ou com mais de 20.000 caracteres recebe 422. O modelo é carregado uma vez, na subida: se ele não existir, a API não inicia.
 
 ## Estrutura
 
@@ -99,6 +119,7 @@ src/triage/
 ├── data.py      # download, rotulagem, remoção de repetições e split
 ├── text.py      # normalização de texto, comum a treino e inferência
 ├── predictor.py # interface única de predição
+├── api/         # aplicação FastAPI
 └── train.py     # comparação, avaliação e gravação do modelo
 tests/          # testes automatizados, sem acesso à rede
 reports/        # métricas versionadas

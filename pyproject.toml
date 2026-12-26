@@ -8,11 +8,13 @@ version = "0.1.0"
 description = "Triagem de urgência de laudos médicos — Tech Challenge FIAP Pós Tech MLE, Fase 3"
 authors = [{ name = "Os Outliers" }]
 requires-python = ">=3.12,<3.13"
-# Produção: só o necessário para carregar o modelo e prever.
+# Produção: só o necessário para carregar o modelo, prever e servir a API.
 dependencies = [
+    "fastapi>=0.168,<1",
     "joblib>=1.4,<2",
     # Versão exata: o sklearn não garante carregar um .joblib salvo por outra versão.
     "scikit-learn==1.10.0",
+    "uvicorn>=0.58,<1",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +26,7 @@ train = [
 # Desenvolvimento: inclui o treino, porque os testes cobrem os dados.
 dev = [
     "tc-f3-clinical-triage[train]",
+    "httpx2>=2,<3",  # exigido pelo TestClient do FastAPI
     "pytest>=9,<10",
     "ruff>=0.17,<0.18",
 ]
