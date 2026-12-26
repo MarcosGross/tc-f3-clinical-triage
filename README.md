@@ -18,7 +18,19 @@ O dataset não traz urgência. O grupo definiu este mapeamento:
 | `atencao` | Neoplasms, Nervous system diseases |
 | `normal` | Digestive system diseases, General pathological conditions |
 
-Uma consequência: um texto sobre um quadro digestivo grave é rotulado como `normal`, e um sobre uma condição cardiovascular estável, como `urgente`.
+### Limite conhecido: há casos graves em todas as categorias
+
+**Uma doença digestiva pode ser uma emergência**, como uma hemorragia ou uma perfuração. Do mesmo modo, uma condição cardiovascular pode estar estável. O mapeamento por categoria não distingue esses casos: `normal` significa "categoria sem prioridade nesta premissa", e não "paciente sem risco".
+
+O próprio dataset mostra o tamanho do problema. Dos 1.174 textos digestivos que ficam como `normal`, 269 (22,9%) citam ao menos um termo associado a gravidade[^termos]. Citar o termo não prova urgência, porque o texto pode tratar de prevenção ou de um estudo, mas indica que a categoria sozinha não basta.
+
+**Por que não corrigimos com regras.** Marcar como `urgente` todo texto com esses termos trocaria uma suposição por outra, também sem validação clínica. Como o dataset não traz gravidade, não haveria como medir se o resultado melhorou.
+
+**O que reduz o risco hoje.** Quando um texto aparece em mais de uma categoria, vale a maior urgência: 320 dos 1.494 textos digestivos sobem para `atencao` ou `urgente` por essa regra.
+
+**O que seria preciso para uso real.** Laudos com urgência anotada por profissionais de saúde, novo treino e validação com esses rótulos, e revisão humana das classificações, inclusive das `normal`. O restante do projeto (API, retreino e monitoramento) não depende do mapeamento e continuaria válido.
+
+[^termos]: Busca por *hemorrhage*, *bleeding*, *perforation*, *obstruction*, *sepsis*, *septic*, *shock*, *emergency*, *life-threatening* e *fatal*, com variações.
 
 ## Dados
 
