@@ -7,6 +7,8 @@ from pathlib import Path
 # pacote fica em site-packages, defina TRIAGE_HOME.
 PROJECT_ROOT = Path(os.getenv("TRIAGE_HOME", str(Path(__file__).resolve().parents[2])))
 RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
+MODELS_DIR = PROJECT_ROOT / "models"
+REPORTS_DIR = PROJECT_ROOT / "reports"
 
 SEED = 42
 TEST_SIZE = 0.2

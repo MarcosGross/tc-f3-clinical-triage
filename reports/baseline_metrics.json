@@ -1,0 +1,53 @@
+{
+  "selected_model": "logistic_regression",
+  "seed": 42,
+  "dataset_revision": "d6afbd7ff4eb215db2470980023d7d7a3dfee7dc",
+  "sklearn_version": "1.10.0",
+  "train_size": 8981,
+  "test_size": 2246,
+  "cv_folds": 5,
+  "cross_validation": {
+    "random_forest": {
+      "accuracy_mean": 0.7856598413837464,
+      "accuracy_std": 0.011985994734066198,
+      "f1_macro_mean": 0.7868110055409204,
+      "f1_macro_std": 0.0121390562206731,
+      "recall_urgente_mean": 0.8848880284287104,
+      "recall_urgente_std": 0.0123408337208339
+    },
+    "logistic_regression": {
+      "accuracy_mean": 0.8201771574252064,
+      "accuracy_std": 0.014086736883085657,
+      "f1_macro_mean": 0.8218269166698343,
+      "f1_macro_std": 0.014366836351393405,
+      "recall_urgente_mean": 0.8480153541855241,
+      "recall_urgente_std": 0.022371532159165212
+    }
+  },
+  "test": {
+    "accuracy": 0.8178984861976848,
+    "f1_macro": 0.8178697041484834,
+    "recall": {
+      "normal": 0.7941176470588235,
+      "atencao": 0.8362255965292842,
+      "urgente": 0.8180327868852459
+    },
+    "confusion_matrix": [
+      [
+        567,
+        99,
+        48
+      ],
+      [
+        129,
+        771,
+        22
+      ],
+      [
+        76,
+        35,
+        499
+      ]
+    ]
+  }
+}
