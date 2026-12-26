@@ -1,0 +1,105 @@
+# Triagem de urgência de laudos médicos
+
+Tech Challenge da Fase 3 da Pós Tech em Machine Learning Engineering (FIAP), grupo **Os Outliers**.
+
+O projeto classifica textos médicos em três níveis de urgência (`normal`, `atencao` e `urgente`) com um modelo de texto leve. O foco é o ciclo de vida do modelo em produção, não a sofisticação do classificador.
+
+**Estado atual:** dados e modelo baseline prontos. API, contêineres, CI, orquestração, monitoramento e otimização com ONNX entram nas próximas etapas.
+
+## Premissa do projeto
+
+> **O modelo não lê a gravidade do texto.** Ele aprende a categoria da condição médica, e nós assumimos uma urgência para cada categoria. Isso é uma premissa de projeto, não uma regra clínica, e não deve ser usado para decisões sobre pacientes.
+
+O dataset não traz urgência. O grupo definiu este mapeamento:
+
+| Urgência | Condições de origem |
+|---|---|
+| `urgente` | Cardiovascular diseases |
+| `atencao` | Neoplasms, Nervous system diseases |
+| `normal` | Digestive system diseases, General pathological conditions |
+
+Uma consequência: um texto sobre um quadro digestivo grave é rotulado como `normal`, e um sobre uma condição cardiovascular estável, como `urgente`.
+
+## Dados
+
+Usamos o [Medical Abstracts TC Corpus](https://huggingface.co/datasets/TimSchopf/medical_abstracts), de Schopf, Braun e Matthes ([artigo](https://doi.org/10.1145/3582768.3582795)), com licença CC BY-SA 3.0. São 14.438 linhas em 5 categorias. O download é preso a um commit do dataset, e cada arquivo tem o SHA-256 conferido.
+
+**Textos repetidos.** As 14.438 linhas correspondem a 11.227 textos únicos. Há 2.929 textos repetidos com condições diferentes e, em 2.315 deles, as condições levam a urgências diferentes. Mantemos uma linha por texto, com a **maior urgência**, porque na triagem deixar passar um caso urgente custa mais que um alarme falso.
+
+**Split próprio.** No split oficial, 1.010 das 2.888 linhas de teste têm o mesmo texto no treino, o que inflaria as métricas. Por isso juntamos os dois conjuntos, removemos as repetições e refizemos a divisão, estratificada e com seed 42:
+
+| Conjunto | Textos | `normal` | `atencao` | `urgente` |
+|---|---|---|---|---|
+| Treino | 8.981 | 2.854 | 3.686 | 2.441 |
+| Teste | 2.246 | 714 | 922 | 610 |
+
+**Limitação.** Os textos são resumos de artigos científicos em inglês, não laudos hospitalares. O desempenho em laudos reais, ou em português, não foi medido.
+
+## Baseline
+
+Comparamos dois classificadores sobre o mesmo TF-IDF, com validação cruzada de 5 folds só no treino (média ± desvio padrão):
+
+| Classificador | Accuracy | F1 macro | Recall de `urgente` |
+|---|---|---|---|
+| Random Forest | 0,786 ± 0,012 | 0,787 ± 0,012 | **0,885 ± 0,012** |
+| **Regressão logística** (escolhida) | **0,820 ± 0,014** | **0,822 ± 0,014** | 0,848 ± 0,022 |
+
+O enunciado sugere Random Forest. Escolhemos a regressão logística pelo F1 macro, critério definido antes da comparação. Em troca, ela tem recall de `urgente` menor.
+
+O conjunto de teste foi usado só depois da escolha. Nele, a regressão logística teve accuracy de **0,818** e F1 macro de **0,818**:
+
+| Real ↓ / Previsto → | `normal` | `atencao` | `urgente` | Recall |
+|---|---|---|---|---|
+| `normal` | 567 | 99 | 48 | 0,794 |
+| `atencao` | 129 | 771 | 22 | 0,836 |
+| `urgente` | 76 | 35 | 499 | 0,818 |
+
+O erro mais caro são os 76 textos urgentes (12,5%) classificados como `normal`. As métricas medem o acerto em relação à premissa acima, não à gravidade clínica.
+
+Os valores completos estão em [reports/baseline_metrics.json](reports/baseline_metrics.json).
+
+## Como rodar
+
+Requer Python 3.12 e, na primeira execução, internet para baixar o dataset (cerca de 9,6 MB).
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/MarcosGross/tc-f3-clinical-triage.git
+cd tc-f3-clinical-triage
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+```
+
+Linux ou macOS:
+
+```bash
+git clone https://github.com/MarcosGross/tc-f3-clinical-triage.git
+cd tc-f3-clinical-triage
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+```
+
+Com o ambiente ativo:
+
+| Comando | O que faz |
+|---|---|
+| `python -m triage.data` | Baixa os dados e mostra a distribuição de cada conjunto |
+| `python -m triage.train` | Compara os modelos, salva o escolhido em `models/` e as métricas em `reports/` |
+| `python -m pytest` | Roda os testes, sem acessar a rede |
+| `python -m ruff check .` | Verifica o estilo do código |
+
+## Estrutura
+
+```text
+src/triage/
+├── config.py   # seed, caminhos, versão do dataset e mapeamento de urgência
+├── data.py     # download, rotulagem, remoção de repetições e split
+├── text.py     # normalização de texto, comum a treino e inferência
+└── train.py    # comparação, avaliação e gravação do modelo
+tests/          # testes do mapeamento, dos dados e do treino
+reports/        # métricas versionadas
+data/, models/  # gerados localmente, fora do git
+```
