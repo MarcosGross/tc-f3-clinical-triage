@@ -27,6 +27,7 @@ data
 tests
 reports
 benchmarks
+scripts
 dags
 logs
 monitoring
