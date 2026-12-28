@@ -23,13 +23,20 @@ train = [
     "pandas>=3.0,<4",
     "pyarrow>=20",
 ]
-# Desenvolvimento: inclui o treino, porque os testes cobrem os dados.
+# Desenvolvimento: repete as dependências de treino, porque os testes cobrem os
+# dados e o Poetry não aceita que o projeto dependa de si mesmo.
 dev = [
-    "tc-f3-clinical-triage[train]",
+    "pandas>=3.0,<4",
+    "pyarrow>=20",
     "httpx2>=2,<3",  # exigido pelo TestClient do FastAPI
     "pytest>=9,<10",
     "ruff>=0.17,<0.18",
 ]
+
+# Usado no CI, que instala as versões exatas do poetry.lock. Ao mudar uma
+# dependência acima, rode "poetry lock" e versione o arquivo gerado.
+[tool.poetry]
+packages = [{ include = "triage", from = "src" }]
 
 [tool.setuptools.packages.find]
 where = ["src"]
