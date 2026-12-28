@@ -1,10 +1,12 @@
 # Triagem de urgência de laudos médicos
 
+[![CI](https://github.com/MarcosGross/tc-f3-clinical-triage/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MarcosGross/tc-f3-clinical-triage/actions/workflows/ci.yml)
+
 Tech Challenge da Fase 3 da Pós Tech em Machine Learning Engineering (FIAP), grupo **Os Outliers**.
 
 O projeto classifica textos médicos em três níveis de urgência (`normal`, `atencao` e `urgente`) com um modelo de texto leve. O foco é o ciclo de vida do modelo em produção, não a sofisticação do classificador.
 
-**Estado atual:** dados, modelo baseline e API em Docker prontos. CI, orquestração, monitoramento e otimização com ONNX entram nas próximas etapas.
+**Estado atual:** dados, modelo baseline, API em Docker e CI prontos. Orquestração, monitoramento e otimização com ONNX entram nas próximas etapas.
 
 ## Premissa do projeto
 
@@ -213,6 +215,29 @@ Para repetir, com o contêiner no ar:
 python benchmarks/latency_http.py --label docker-sklearn
 ```
 
+## Integração contínua
+
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda no GitHub Actions a cada push, em pull requests para a `main` e sob demanda, pelo botão *Run workflow*. São três jobs em sequência: se um falha, os seguintes não rodam.
+
+| Job | O que verifica |
+|---|---|
+| Lint | Erros, imports, docstrings e formatação, com Ruff |
+| Testes | Treino de sanidade e testes de dados, modelo e API, com pytest |
+| Build e teste da imagem | Build do Dockerfile e, no contêiner no ar, `/health`, uma predição válida, a rejeição de entrada inválida (422) e o usuário sem privilégios |
+
+**Treino de sanidade.** O script `scripts/dummy_training.py` treina os dois classificadores com textos sintéticos, em segundos e sem baixar o dataset. Ele só mostra que o código de treino funciona, e não mede a qualidade do modelo. O modelo gerado leva o hash do commit e serve apenas para testar o contêiner.
+
+**Versões travadas.** O CI instala as versões exatas do `poetry.lock`. Quem mudar uma dependência no `pyproject.toml` precisa atualizar esse arquivo, ou o CI falha:
+
+```bash
+python -m pip install pipx
+python -m pipx run poetry==2.5.4 lock
+```
+
+Para o dia a dia, a instalação com `pip` descrita em [Como rodar](#como-rodar) continua valendo.
+
+**Sem publicação.** A imagem é construída e testada, mas não é enviada a nenhum registro, porque o deploy na nuvem é uma decisão teórica neste projeto.
+
 ## Estrutura
 
 ```text
@@ -224,6 +249,7 @@ src/triage/
 ├── api/         # aplicação FastAPI
 └── train.py     # comparação, avaliação e gravação do modelo
 benchmarks/     # medição de latência
+scripts/        # treino de sanidade usado no CI
 tests/          # testes automatizados, sem acesso à rede
 reports/        # métricas e latências versionadas
 data/, models/  # gerados localmente, fora do git
