@@ -1,8 +1,11 @@
 name: CI
 
+# Todo push é validado; o pull request para a main valida o resultado do merge.
 on:
   push:
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,84 +17,132 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
+  POETRY_VERSION: "2.5.4"
 
+# Do mais rápido ao mais lento: cada job só começa se o anterior passar.
 jobs:
   lint:
+    name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Instalar Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - run: pip install "ruff>=0.17,<0.18"
-      - run: ruff check .
-      - run: ruff format --check .
+
+      # Mesma faixa de versão do pyproject.toml.
+      - name: Instalar Ruff
+        run: pip install "ruff>=0.17,<0.18"
+
+      - name: Verificar o código
+        run: ruff check .
+
+      - name: Verificar a formatação
+        run: ruff format --check .
 
   test:
+    name: Testes
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Vem antes do setup-python, que precisa do Poetry para usar o cache.
+      - name: Instalar Poetry
+        run: pipx install "poetry==${{ env.POETRY_VERSION }}"
+
+      - name: Instalar Python ${{ env.PYTHON_VERSION }} com cache do Poetry
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[dev]"
-      - run: pytest
-      # Modelo mínimo só para o teste do contêiner: não mede qualidade e evita
-      # que o CI dependa do download do dataset.
-      - name: Gerar modelo de teste
-        run: |
-          python - <<'EOF'
-          import joblib
-          from triage.config import MODEL_FILENAME, MODELS_DIR, URGENCY_LEVELS
-          from triage.train import build_candidates
+          cache: poetry
 
-          texts = ["gastric ulcer", "brain tumor", "cardiac arrest"] * 4
-          model = build_candidates()["logistic_regression"]
-          model.fit(texts, list(URGENCY_LEVELS) * 4)
-          MODELS_DIR.mkdir(exist_ok=True)
-          joblib.dump(model, MODELS_DIR / MODEL_FILENAME)
-          EOF
-      - uses: actions/upload-artifact@v7
+      # Instala as versões exatas do poetry.lock e falha se ele estiver desatualizado.
+      - name: Instalar dependências
+        run: poetry install --extras dev
+
+      # Treina com dados sintéticos e gera o modelo usado no teste do contêiner.
+      - name: Treino de sanidade (dummy training)
+        run: poetry run python scripts/dummy_training.py --output-dir models
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+
+      - name: Testes de dados, modelo e API (pytest)
+        run: poetry run python -m pytest tests -v
+
+      - name: Salvar modelo de teste
+        uses: actions/upload-artifact@v7
         with:
           name: ci-model
           path: models/
+          if-no-files-found: error
           retention-days: 1
 
-  docker:
+  build:
+    name: Build e teste da imagem
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Baixar modelo de teste
+        uses: actions/download-artifact@v8
         with:
           name: ci-model
           path: models/
-      - run: docker build -t clinical-triage-api .
+
+      - name: Configurar Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # A imagem fica só no runner: o CI valida, mas não publica.
+      - name: Construir a imagem com cache de camadas
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: clinical-triage-api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Subir o contêiner e aguardar a API
         run: |
-          docker run -d --name api -p 8000:8000 -v "$PWD/models:/app/models:ro" clinical-triage-api
+          docker run -d --name api -p 8000:8000 \
+            -v "$PWD/models:/app/models:ro" clinical-triage-api:${{ github.sha }}
           for _ in $(seq 1 30); do
             curl -sf http://127.0.0.1:8000/health && exit 0
             sleep 1
           done
           echo "A API não respondeu em 30 segundos."
           exit 1
-      - name: Testar a predição
+
+      - name: Testar uma predição válida
         run: |
           response=$(curl -sf http://127.0.0.1:8000/predict \
             -H "Content-Type: application/json" -d '{"text": "Cardiac ARREST"}')
           echo "$response"
           echo "$response" | jq -e '.urgency == "urgente"'
+
+      - name: Testar a rejeição de entrada inválida
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/predict \
+            -H "Content-Type: application/json" -d '{"text": 123}')
+          echo "HTTP $status"
+          test "$status" = "422"
+
       - name: Conferir usuário sem privilégios e tamanho da imagem
         run: |
           test "$(docker exec api id -u)" != "0"
           docker image ls clinical-triage-api
+
       - name: Mostrar logs do contêiner
         if: always()
         run: docker logs api || true
